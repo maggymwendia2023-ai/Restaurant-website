@@ -49,7 +49,7 @@ const allItems = menu.flatMap((group) => group.items);
 const findItem = (id) => allItems.find((item) => item.id === id);
 const isDelivery = () => document.querySelector('input[name="type"]:checked').value === "Delivery";
 
-// Reads the saved cart from the browser, so it survives a page refresh
+// Keep an unfinished order if the customer refreshes before sending it.
 function loadCart() {
   try {
     const saved = JSON.parse(localStorage.getItem("cart"));
@@ -164,6 +164,12 @@ function changeQty(id, change) {
   renderCart();
 }
 
+function clearCart() {
+  cart = {};
+  saveCart();
+  renderCart();
+}
+
 const OPEN_HOUR = 10;   // 10:00 am
 const CLOSE_HOUR = 21;  // 9:00 pm
 
@@ -251,13 +257,41 @@ if (document.getElementById("menu") && document.getElementById("cart-items")) {
     ].join("\n");
 
     showMessage("");
-    window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text), "_blank");
+    const whatsappWindow = window.open("https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text), "_blank");
+    if (!whatsappWindow) {
+      showMessage("WhatsApp could not be opened. Allow pop-ups and try again.");
+      return;
+    }
+
+    clearCart();
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    showMessage("Your order was opened in WhatsApp. You can start a new order anytime.");
   });
 
   renderMenu();
   renderCart();
   updateOpenStatus();
   setInterval(updateOpenStatus, 60000);
+}
+
+// Restore the requested section, or start at the top when there is no fragment.
+if (document.getElementById("home") && document.querySelector(".hero")) {
+  if ("scrollRestoration" in history) {
+    history.scrollRestoration = "manual";
+  }
+  const restorePagePosition = () => {
+    const target = window.location.hash
+      ? document.getElementById(window.location.hash.slice(1))
+      : null;
+    if (target) {
+      target.scrollIntoView({ behavior: "instant", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  };
+  window.addEventListener("pageshow", restorePagePosition);
+  restorePagePosition();
 }
 
 // ===== Shared navigation and lightweight section reveals =====
